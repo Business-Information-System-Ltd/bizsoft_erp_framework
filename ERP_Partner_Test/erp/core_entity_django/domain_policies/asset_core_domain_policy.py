@@ -14,6 +14,21 @@ from core_entity_django.constants.constants import (
 )
 
 
+# def validate_draft_editable(asset):
+#     if asset.is_deleted:
+#         raise ValidationError(
+#             "Deleted assets cannot be edited."
+#         )
+
+#     if asset.lifecycle_status != LifecycleStatus.DRAFT:
+#         raise ValidationError(
+#             "Only Draft assets can be edited."
+#         )
+
+#     if asset.approval_status == ApprovalStatus.APPROVED:
+#         raise ValidationError(
+#             "Approved assets cannot be edited."
+#         )
 def validate_draft_editable(asset):
     if asset.is_deleted:
         raise ValidationError(

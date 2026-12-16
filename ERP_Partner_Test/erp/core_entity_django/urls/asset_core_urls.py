@@ -12,9 +12,12 @@ from core_entity_django.views import (
     BulkApprovalPdfView,
     AssetApprovalActionView,
     AssetDocumentListCreateView,
-    AssetImportView,
     WipTransferView,
     AssetExportView,
+)
+from core_entity_django.views.asset_import_views import (
+    AssetImportValidateView,
+    AssetImportConfirmView,
 )
 
 
@@ -32,10 +35,20 @@ urlpatterns = [
         name="far-asset-export",
     ),
 
+    # path(
+    #     "assets-core/import/",
+    #     AssetImportView.as_view(),
+    #     name="far-asset-import",
+    # ),
     path(
         "assets-core/import/",
-        AssetImportView.as_view(),
-        name="far-asset-import",
+        AssetImportValidateView.as_view(),
+        name="far-asset-import-validate",
+    ),
+    path(
+        "assets-core/import/confirm/",
+        AssetImportConfirmView.as_view(),
+        name="far-asset-import-confirm",
     ),
 
     path(

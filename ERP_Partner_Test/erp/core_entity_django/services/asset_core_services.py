@@ -5,7 +5,12 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from core_entity_django.constants.constants import ActionType, SourceType
-
+from core_entity_django.constants.constants import (
+    SourceType,
+    LifecycleStatus,
+    ValidationStatus,
+    ApprovalStatus,
+)
 from core_entity_django.models import (
     AssetCore,
     AssetBasicInfo,
@@ -306,6 +311,13 @@ def create_asset(
             SourceType.MANUAL,
         ),
     )
+    asset.component_asset = validated_data.get(
+        "component_asset",
+        False,
+    )
+    asset.asset_code = validated_data.get("asset_code")
+
+    asset.parent_asset = validated_data.get("parent_asset")
 
     asset.remarks = validated_data.get(
         "remarks",
@@ -314,6 +326,9 @@ def create_asset(
 
     asset.save(
         update_fields=[
+            "component_asset",
+            "asset_code",
+            "parent_asset",
             "remarks",
             "last_updated_date",
         ]
@@ -382,6 +397,15 @@ def update_asset(
     if "draft_date" in validated_data:
         asset.draft_date = validated_data["draft_date"]
 
+    if "asset_code" in validated_data:
+        asset.asset_code = validated_data["asset_code"]
+    
+    if "component_asset" in validated_data:
+        asset.component_asset = validated_data["component_asset"]
+
+    if "parent_asset" in validated_data:
+        asset.parent_asset = validated_data["parent_asset"]
+
     if "remarks" in validated_data:
         asset.remarks = validated_data["remarks"]
 
@@ -430,13 +454,13 @@ def update_asset(
         related.save()
 
     asset.validation_status = (
-        AssetCore.ValidationStatus.INCOMPLETE
+        ValidationStatus.INCOMPLETE
     )
 
     asset.capitalization_eligible = False
 
     asset.approval_status = (
-        AssetCore.ApprovalStatus.NOT_SUBMITTED
+        ApprovalStatus.NOT_SUBMITTED
     )
 
     asset.last_updated_by = user
@@ -476,20 +500,20 @@ def validate_asset(
 
     if errors:
         asset.validation_status = (
-            AssetCore.ValidationStatus.ERROR
+            ValidationStatus.ERROR
         )
         asset.capitalization_eligible = False
 
     elif warnings:
         asset.validation_status = (
-            AssetCore.ValidationStatus.WARNING
+            ValidationStatus.WARNING
         )
 
         asset.capitalization_eligible = True
 
     else:
         asset.validation_status = (
-            AssetCore.ValidationStatus.COMPLETE
+           ValidationStatus.COMPLETE
         )
 
         asset.capitalization_eligible = True
@@ -600,7 +624,7 @@ def capitalize_asset(
     old_value = _snapshot(asset)
 
     asset.lifecycle_status = (
-        AssetCore.LifecycleStatus.CAPITALIZED
+        LifecycleStatus.CAPITALIZED
     )
 
     asset.capitalization_eligible = False

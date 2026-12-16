@@ -11,7 +11,12 @@ from core_entity_django.models import (
     AssetAuditLog,
     AssetCore,
 )
-
+from core_entity_django.constants.constants import (
+    SourceType,
+    LifecycleStatus,
+    ValidationStatus,
+    ApprovalStatus,
+)
 
 def _draw_label_value(pdf, y, label, value):
     pdf.drawString(
@@ -351,9 +356,9 @@ def _mark_printed(
     asset.last_printed_at = timezone.now()
     asset.last_printed_by = user
 
-    if asset.approval_status == AssetCore.ApprovalStatus.NOT_SUBMITTED:
+    if asset.approval_status == ApprovalStatus.NOT_SUBMITTED:
         asset.approval_status = (
-            AssetCore.ApprovalStatus.PRINTED
+            ApprovalStatus.PRINTED
         )
 
     asset.save(

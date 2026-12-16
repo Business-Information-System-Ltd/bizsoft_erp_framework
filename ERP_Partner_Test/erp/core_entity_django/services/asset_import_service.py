@@ -1,482 +1,438 @@
-import csv
-import io
-import uuid
-from decimal import Decimal
-from datetime import datetime
+# import uuid
 
-from django.core.exceptions import ValidationError
+# import pandas as pd
+# from django.db import transaction
+
+# from core_entity_django.models import (
+#     AssetImportBatch,
+#     AssetImportError,
+    
+# )
+# from core_entity_django.services.asset_core_services import create_asset
+
+
+# class AssetImportService:
+
+#     @staticmethod
+#     @transaction.atomic
+#     def validate_and_parse_file(uploaded_file, user):
+#         try:
+#             file_name = uploaded_file.name.lower()
+
+#             if file_name.endswith(".csv"):
+#                 df = pd.read_csv(uploaded_file)
+#             elif file_name.endswith((".xlsx", ".xls")):
+#                 df = pd.read_excel(uploaded_file)
+#             else:
+#                 raise ValueError(
+#                     "Unsupported file format. Please upload CSV or Excel."
+#                 )
+
+#         except ValueError:
+#             raise
+#         except Exception as exc:
+#             raise ValueError(f"Invalid file format: {exc}") from exc
+#         df.columns = [
+#             str(column).strip().lower().replace(" ", "_")
+#             for column in df.columns
+#         ]
+#         required_columns = [
+#             "asset_name",
+#             "asset_class",
+#             "purchase_cost",
+#         ]
+
+#         missing_columns = [
+#             column for column in required_columns
+#             if column not in df.columns
+#         ]
+
+#         if missing_columns:
+#             raise ValueError(
+#                 "Missing required columns: "
+#                 + ", ".join(missing_columns)
+#             )
+
+#         batch_number = f"IMP-{uuid.uuid4().hex[:8].upper()}"
+
+       
+#         batch = AssetImportBatch.objects.create(
+#             batch_number=batch_number,
+#             file_name=uploaded_file.name,
+#             total_rows=len(df),
+#             created_by=user,
+#         )
+#         parsed_rows = []
+#         preview_rows = []
+#         error_count = 0
+#         valid_rows = 0
+
+#         for index, row in df.iterrows():
+#             row_num = index + 2
+
+#             asset_name = row.get("asset_name")
+#             asset_class = row.get("asset_class")
+#             purchase_cost = row.get("purchase_cost")
+
+#             row_errors = []
+
+#             if pd.isna(asset_name) or not str(asset_name).strip():
+#                 row_errors.append((
+#                     "Asset Name",
+#                     "Asset name is required.",
+#                     "Blocking",
+#                 ))
+
+#             if pd.isna(asset_class) or not str(asset_class).strip():
+#                 row_errors.append((
+#                     "Asset Class",
+#                     "Asset class is required.",
+#                     "Blocking",
+#                 ))
+
+#             cost = None
+#             try:
+#                 if pd.isna(purchase_cost):
+#                     raise ValueError
+
+#                 cost = float(purchase_cost)
+
+#                 if cost <= 0:
+#                     raise ValueError
+
+#             except (TypeError, ValueError):
+#                 row_errors.append((
+#                     "Purchase Cost",
+#                     "Purchase cost must be a positive number.",
+#                     "Blocking",
+#                 ))
+
+#             if row_errors:
+#                 error_count += 1
+
+#                 for column_name, message, error_type in row_errors:
+#                     AssetImportError.objects.create(
+#                         batch=batch,
+#                         row_number=row_num,
+#                         column_name=column_name,
+#                         error_message=message,
+#                         error_type=error_type,
+#                     )
+#             else:
+#                 valid_rows += 1
+
+            
+#             if not row_errors:
+#                 parsed_row = {}
+
+#                 for column, value in row.items():
+#                     if pd.isna(value):
+#                         parsed_row[column] = None
+#                     elif hasattr(value, "isoformat"):
+#                         parsed_row[column] = value.isoformat()
+#                     elif hasattr(value, "item"):
+#                         parsed_row[column] = value.item()
+#                     else:
+#                         parsed_row[column] = value
+
+#                 parsed_rows.append(parsed_row)
+
+#             preview_rows.append({
+#                 "row_number": row_num,
+#                 "asset_name": (
+#                     None if pd.isna(asset_name) else str(asset_name)
+#                 ),
+#                 "asset_class": (
+#                     None if pd.isna(asset_class) else str(asset_class)
+#                 ),
+#                 "purchase_cost": cost,
+#                 "status": "Error" if row_errors else "Complete",
+#                 "error_message": (
+#                     row_errors[0][1] if row_errors else None
+#                 ),
+#                 "error_type": (
+#                     row_errors[0][2] if row_errors else "None"
+#                 ),
+#             })
+
+#         batch.error_count = error_count
+#         batch.valid_rows = valid_rows
+#         batch.error_rows = error_count
+#         batch.status = "Validated"
+#         batch.parsed_rows = parsed_rows
+#         batch.save(update_fields=[
+#             "error_count",
+#             "valid_rows",
+#             "error_rows",
+#             "status",
+#             "parsed_rows",
+#         ])
+
+#         return {
+#             "batch_number": batch_number,
+#             "total_rows": len(df),
+#             "valid_rows": valid_rows,
+#             "error_rows": error_count,
+#             "error_count": error_count,
+#             "preview_rows": preview_rows,
+#         }
+
+
+# @transaction.atomic
+# def import_assets(
+#     *,
+#     user,
+#     uploaded_file,
+#     template_version,
+#     source_ip=None,
+#     device="",
+# ):
+#     result = AssetImportService.validate_and_parse_file(
+#         uploaded_file=uploaded_file,
+#         user=user,
+#     )
+
+#     batch = AssetImportBatch.objects.get(
+#         batch_number=result["batch_number"]
+#     )
+
+#     if template_version and hasattr(batch, "template_version"):
+#         batch.template_version = template_version
+#         batch.save(update_fields=["template_version"])
+
+#     return {
+#         "batch": batch,
+#         "created_assets": [],
+#         "errors": [],
+#     }
+
+
+import uuid
+import math
+
+import pandas as pd
 from django.db import transaction
 
-from openpyxl import load_workbook
-
 from core_entity_django.models import (
-    AssetCore,
     AssetImportBatch,
     AssetImportError,
-    AssetAuditLog,
-)
-
-from core_entity_django.services.asset_core_services import (
-    create_asset,
 )
 
 
-REQUIRED_COLUMNS = {
-    "asset_name",
-    "asset_type",
-    "quantity",
-    "unit_of_measure",
-    "asset_class",
-    "asset_category",
-    "company_legal_entity",
-    "purchase_cost",
-    "currency",
-}
+class AssetImportService:
+    """
+    Validates all uploaded files and stores all valid rows in ONE import batch.
+    Existing single-file callers remain supported through uploaded_file.
+    """
 
+    REQUIRED_COLUMNS = ("asset_name", "asset_class", "purchase_cost")
 
-def _parse_date(value):
-    if value in (None, ""):
-        return None
-
-    if hasattr(value, "date"):
-        return value.date()
-
-    value = str(value).strip()
-
-    for fmt in (
-        "%Y-%m-%d",
-        "%d-%m-%Y",
-        "%d/%m/%Y",
-    ):
+    @staticmethod
+    def _is_empty(value):
         try:
-            return datetime.strptime(
-                value,
-                fmt,
-            ).date()
+            return pd.isna(value)
+        except (TypeError, ValueError):
+            return value is None
+
+    @classmethod
+    def _read_file(cls, uploaded_file):
+        name = uploaded_file.name
+        lower_name = name.lower()
+        uploaded_file.seek(0)
+
+        try:
+            if lower_name.endswith(".csv"):
+                df = pd.read_csv(uploaded_file, encoding="utf-8-sig")
+            elif lower_name.endswith((".xlsx", ".xls")):
+                df = pd.read_excel(uploaded_file)
+            else:
+                raise ValueError(
+                    f"Unsupported file format: {name}. Upload CSV or Excel."
+                )
         except ValueError:
-            continue
+            raise
+        except Exception as exc:
+            raise ValueError(f"Cannot read {name}: {exc}") from exc
 
-    raise ValueError(
-        f"Invalid date: {value}"
-    )
-
-
-def _load_rows(uploaded_file):
-
-    filename = uploaded_file.name.lower()
-
-    if filename.endswith(".csv"):
-
-        content = uploaded_file.read().decode(
-            "utf-8-sig"
-        )
-
-        reader = csv.DictReader(
-            io.StringIO(content)
-        )
-
-        return list(reader), "CSV"
-
-    if filename.endswith(".xlsx"):
-
-        workbook = load_workbook(
-            uploaded_file,
-            read_only=True,
-            data_only=True,
-        )
-
-        worksheet = workbook.active
-
-        rows = list(
-            worksheet.iter_rows(
-                values_only=True
-            )
-        )
-
-        if not rows:
-            return [], "XLSX"
-
-        headers = [
-            str(value).strip()
-            if value is not None
-            else ""
-            for value in rows[0]
+        df.columns = [
+            str(column).strip().lower().replace(" ", "_")
+            for column in df.columns
         ]
 
-        result = []
+        missing = [
+            column for column in cls.REQUIRED_COLUMNS
+            if column not in df.columns
+        ]
+        if missing:
+            raise ValueError(
+                f"{name}: missing required columns: {', '.join(missing)}"
+            )
+        return df
 
-        for values in rows[1:]:
-            result.append(
-                dict(
-                    zip(
-                        headers,
-                        values,
+    @classmethod
+    @transaction.atomic
+    def validate_and_parse_files(
+        cls, uploaded_files, user, template_version=None
+    ):
+        files = list(uploaded_files or [])
+        if not files:
+            raise ValueError("No files uploaded.")
+
+       
+        file_frames = [(f, cls._read_file(f)) for f in files]
+
+        batch_number = f"IMP-{uuid.uuid4().hex[:8].upper()}"
+        file_names = [f.name for f, _ in file_frames]
+
+        batch = AssetImportBatch.objects.create(
+            batch_number=batch_number,
+            file_name=", ".join(file_names)[:255],
+            file_type="CSV" if all(n.lower().endswith(".csv") for n in file_names) else "MIXED",
+            template_version=template_version,
+            source_files=file_names,
+            total_rows=sum(len(df) for _, df in file_frames),
+            created_by=user,
+            uploaded_by=user,
+        )
+
+        parsed_rows = []
+        preview_rows = []
+        file_summaries = []
+        total_valid = 0
+        total_error_rows = 0
+        total_error_count = 0
+        global_row_number = 0
+
+        for uploaded_file, df in file_frames:
+            file_valid = 0
+            file_error_rows = 0
+            file_error_count = 0
+
+            for index, row in df.iterrows():
+                source_row_number = int(index) + 2
+                global_row_number += 1
+                row_errors = []
+
+                asset_name = row.get("asset_name")
+                asset_class = row.get("asset_class")
+                purchase_cost = row.get("purchase_cost")
+
+                if cls._is_empty(asset_name) or not str(asset_name).strip():
+                    row_errors.append((
+                        "asset_name", "REQUIRED", "Asset name is required."
+                    ))
+
+                if cls._is_empty(asset_class) or not str(asset_class).strip():
+                    row_errors.append((
+                        "asset_class", "REQUIRED", "Asset class is required."
+                    ))
+
+                cost = None
+                try:
+                    if cls._is_empty(purchase_cost):
+                        raise ValueError
+                    cost = float(str(purchase_cost).replace(",", "").strip())
+                    if not math.isfinite(cost) or cost <= 0:
+                        raise ValueError
+                except (TypeError, ValueError):
+                    row_errors.append((
+                        "purchase_cost",
+                        "INVALID_PURCHASE_COST",
+                        "Purchase cost must be a positive number.",
+                    ))
+
+                for field_name, error_code, message in row_errors:
+                    AssetImportError.objects.create(
+                        batch=batch,
+                        row_number=global_row_number,
+                        field_name=field_name,
+                        error_code=error_code,
+                        error_message=message,
+                        error_type="BLOCKING",
+                        source_file=uploaded_file.name,
                     )
-                )
-            )
 
-        return result, "XLSX"
+                if row_errors:
+                    file_error_rows += 1
+                    file_error_count += len(row_errors)
+                    total_error_rows += 1
+                    total_error_count += len(row_errors)
+                else:
+                    file_valid += 1
+                    total_valid += 1
+                    parsed_row = {}
+                    for column, value in row.items():
+                        if cls._is_empty(value):
+                            parsed_row[column] = None
+                        elif hasattr(value, "isoformat"):
+                            parsed_row[column] = value.isoformat()
+                        elif hasattr(value, "item"):
+                            parsed_row[column] = value.item()
+                        else:
+                            parsed_row[column] = value
+                    parsed_row["_source_file"] = uploaded_file.name
+                    parsed_row["_source_row_number"] = source_row_number
+                    parsed_rows.append(parsed_row)
 
-    raise ValidationError(
-        "File format must be Excel (.xlsx) or CSV."
-    )
+                preview_rows.append({
+                    "row_number": global_row_number,
+                    "source_row_number": source_row_number,
+                    "source_file": uploaded_file.name,
+                    "asset_name": (
+                        None if cls._is_empty(asset_name) else str(asset_name)
+                    ),
+                    "asset_class": (
+                        None if cls._is_empty(asset_class) else str(asset_class)
+                    ),
+                    "purchase_cost": cost,
+                    "status": "Error" if row_errors else "Complete",
+                    "errors": [
+                        {
+                            "field": field,
+                            "code": code,
+                            "message": message,
+                        }
+                        for field, code, message in row_errors
+                    ],
+                    "error_message": row_errors[0][2] if row_errors else None,
+                })
 
+            file_summaries.append({
+                "file_name": uploaded_file.name,
+                "total_rows": len(df),
+                "valid_rows": file_valid,
+                "error_rows": file_error_rows,
+                "error_count": file_error_count,
+            })
 
-def _normalize(row):
+        batch.valid_rows = total_valid
+        batch.error_rows = total_error_rows
+        batch.error_count = total_error_count
+        batch.parsed_rows = parsed_rows
+        batch.status = "VALIDATED"
+        batch.save(update_fields=[
+            "valid_rows", "error_rows", "error_count",
+            "parsed_rows", "status",
+        ])
 
-    return {
-        str(key).strip(): value
-        for key, value in row.items()
-    }
-
-
-def _row_to_asset_data(row):
-
-    row = _normalize(row)
-
-    missing = [
-        column
-        for column in REQUIRED_COLUMNS
-        if row.get(column) in (None, "")
-    ]
-
-    if missing:
-        raise ValidationError(
-            f"Required fields are missing: {', '.join(sorted(missing))}"
-        )
-
-    try:
-        quantity = Decimal(
-            str(row["quantity"])
-        )
-
-        purchase_cost = Decimal(
-            str(row["purchase_cost"])
-        )
-
-        other_cost = Decimal(
-            str(
-                row.get(
-                    "other_directly_attributable_cost",
-                    0,
-                )
-            )
-        )
-
-    except Exception:
-        raise ValidationError(
-            "Quantity and cost fields must be numeric."
-        )
-
-    if quantity <= 0:
-        raise ValidationError(
-            "Quantity must be greater than zero."
-        )
-
-    if purchase_cost <= 0:
-        raise ValidationError(
-            "Purchase cost must be greater than zero."
-        )
-
-    entry_source = AssetCore.SourceType.IMPORT
-
-    return {
-        "draft_date": _parse_date(
-            row.get("draft_date")
-        ),
-        "entry_source": entry_source,
-        "remarks": row.get("remarks", "") or "",
-        "basic_info": {
-            "asset_name": row["asset_name"],
-            "asset_description": row.get(
-                "asset_description",
-                "",
-            ) or "",
-            "brand": row.get("brand", "") or "",
-            "model": row.get("model", "") or "",
-            "serial_number": row.get(
-                "serial_number",
-                "",
-            ) or "",
-            "manufacturer": row.get(
-                "manufacturer",
-                "",
-            ) or "",
-            "quantity": quantity,
-            "unit_of_measure": row["unit_of_measure"],
-            "asset_type": row["asset_type"],
-            "component_flag": bool(
-                row.get("component_flag", False)
-            ),
-        },
-        "classification": {
-            "asset_class": row["asset_class"],
-            "asset_category": row["asset_category"],
-            "asset_subcategory": row.get(
-                "asset_subcategory",
-                "",
-            ) or "",
-            "asset_group": row.get(
-                "asset_group",
-                "",
-            ) or "",
-            "depreciation_policy_group": row.get(
-                "depreciation_policy_group",
-                "",
-            ) or "",
-            "useful_life": row.get(
-                "useful_life"
-            ),
-            "residual_value": row.get(
-                "residual_value"
-            ),
-            "depreciation_method": row.get(
-                "depreciation_method",
-                "",
-            ) or "",
-            "capitalization_threshold_check": bool(
-                row.get(
-                    "capitalization_threshold_check",
-                    False,
-                )
-            ),
-            "tax_asset_category": row.get(
-                "tax_asset_category",
-                "",
-            ) or "",
-        },
-        "location_info": {
-            "company_legal_entity": row[
-                "company_legal_entity"
-            ],
-            "branch": row.get(
-                "branch",
-                "",
-            ) or "",
-            "department": row.get(
-                "department",
-                "",
-            ) or "",
-            "location": row.get(
-                "location",
-                "",
-            ) or "",
-            "building_floor_room": row.get(
-                "building_floor_room",
-                "",
-            ) or "",
-            "rack_space_area": row.get(
-                "rack_space_area",
-                "",
-            ) or "",
-            "current_physical_status": row.get(
-                "current_physical_status",
-                "",
-            ) or "",
-        },
-        "financial_info": {
-            "acquisition_date": _parse_date(
-                row.get("acquisition_date")
-            ),
-            "invoice_date": _parse_date(
-                row.get("invoice_date")
-            ),
-            "invoice_number": row.get(
-                "invoice_number",
-                "",
-            ) or "",
-            "purchase_order_number": row.get(
-                "purchase_order_number",
-                "",
-            ) or "",
-            "purchase_cost": purchase_cost,
-            "other_directly_attributable_cost": other_cost,
-            "currency": row["currency"],
-            "exchange_rate": row.get(
-                "exchange_rate"
-            ),
-            "capitalization_date": _parse_date(
-                row.get("capitalization_date")
-            ),
-            "gl_asset_account": row.get(
-                "gl_asset_account",
-                "",
-            ) or "",
-            "accumulated_depreciation_account": row.get(
-                "accumulated_depreciation_account",
-                "",
-            ) or "",
-            "depreciation_expense_account": row.get(
-                "depreciation_expense_account",
-                "",
-            ) or "",
-            "cost_center": row.get(
-                "cost_center",
-                "",
-            ) or "",
-            "funding_source": row.get(
-                "funding_source",
-                "",
-            ) or "",
-        },
-        "supplier_info": {
-            "supplier_name": row.get(
-                "supplier_name",
-                "",
-            ) or "",
-            "supplier_code": row.get(
-                "supplier_code",
-                "",
-            ) or "",
-            "procurement_method": row.get(
-                "procurement_method",
-                "",
-            ) or "",
-            "contract_number": row.get(
-                "contract_number",
-                "",
-            ) or "",
-            "delivery_note_number": row.get(
-                "delivery_note_number",
-                "",
-            ) or "",
-            "warranty_start_date": _parse_date(
-                row.get("warranty_start_date")
-            ),
-            "warranty_end_date": _parse_date(
-                row.get("warranty_end_date")
-            ),
-            "warranty_provider": row.get(
-                "warranty_provider",
-                "",
-            ) or "",
-        },
-        "responsibility": {
-            "responsible_department": row.get(
-                "responsible_department",
-                "",
-            ) or "",
-            "custodian_employee": row.get(
-                "custodian_employee",
-                "",
-            ) or "",
-            "asset_controller": row.get(
-                "asset_controller",
-                "",
-            ) or "",
-            "user_department": row.get(
-                "user_department",
-                "",
-            ) or "",
-            "assigned_user": row.get(
-                "assigned_user",
-                "",
-            ) or "",
-        },
-    }
-
-
-@transaction.atomic
-def import_assets(
-    *,
-    user,
-    uploaded_file,
-    template_version,
-    source_ip=None,
-    device="",
-):
-
-    rows, file_type = _load_rows(
-        uploaded_file
-    )
-
-    batch = AssetImportBatch.objects.create(
-        batch_number=(
-            f"IMP-{uuid.uuid4().hex[:10].upper()}"
-        ),
-        file_name=uploaded_file.name,
-        file_type=file_type,
-        template_version=template_version,
-        uploaded_by=user,
-        total_rows=len(rows),
-    )
-
-    created_assets = []
-    errors = []
-
-    for index, row in enumerate(rows, start=2):
-
-        try:
-            data = _row_to_asset_data(row)
-
-            asset = create_asset(
-                user=user,
-                validated_data=data,
-                source_ip=source_ip,
-                device=device,
-                batch_number=batch.batch_number,
-            )
-
-            created_assets.append(asset)
-
-        except Exception as exc:
-
-            message = str(exc)
-
-            AssetImportError.objects.create(
-                batch=batch,
-                row_number=index,
-                field_name="",
-                error_code="IMPORT_ROW_ERROR",
-                error_message=message,
-                error_type=(
-                    AssetImportError.ErrorType.BLOCKING
-                ),
-                suggested_correction=(
-                    "Correct the row and import again."
-                ),
-            )
-
-            errors.append(
-                {
-                    "row_number": index,
-                    "error": message,
-                }
-            )
-
-    batch.valid_rows = len(created_assets)
-    batch.error_rows = len(errors)
-
-    if errors:
-        batch.status = (
-            AssetImportBatch.Status.FAILED
-            if not created_assets
-            else AssetImportBatch.Status.VALIDATED
-        )
-    else:
-        batch.status = (
-            AssetImportBatch.Status.COMPLETED
-        )
-
-    batch.save()
-
-    AssetAuditLog.objects.create(
-        asset=None,
-        action_type=AssetAuditLog.ActionType.IMPORT,
-        user=user,
-        new_value={
+        return {
             "batch_number": batch.batch_number,
+            "status": batch.status,
+            "file_count": len(file_names),
+            "files": file_summaries,
+            "file_names": file_names,
             "total_rows": batch.total_rows,
-            "valid_rows": batch.valid_rows,
-            "error_rows": batch.error_rows,
-        },
-        batch_number=batch.batch_number,
-        source_ip=source_ip,
-        device=device,
-    )
+            "valid_rows": total_valid,
+            "error_rows": total_error_rows,
+            "error_count": total_error_count,
+            "preview_rows": preview_rows,
+        }
 
-    return {
-        "batch": batch,
-        "created_assets": created_assets,
-        "errors": errors,
-    }
+    @classmethod
+    def validate_and_parse_file(
+        cls, uploaded_file, user, template_version=None
+    ):
+        """Backward-compatible wrapper for the old single-file API."""
+        return cls.validate_and_parse_files(
+            [uploaded_file], user, template_version=template_version
+        )

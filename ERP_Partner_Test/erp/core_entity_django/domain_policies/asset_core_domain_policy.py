@@ -6,6 +6,12 @@ from core_entity_django.models import (
     AssetCore,
     AssetDocument,
 )
+from core_entity_django.constants.constants import (
+    SourceType,
+    LifecycleStatus,
+    ValidationStatus,
+    ApprovalStatus,
+)
 
 
 def validate_draft_editable(asset):
@@ -14,12 +20,12 @@ def validate_draft_editable(asset):
             "Deleted assets cannot be edited."
         )
 
-    if asset.lifecycle_status != AssetCore.LifecycleStatus.DRAFT:
+    if asset.lifecycle_status != LifecycleStatus.DRAFT:
         raise ValidationError(
             "Only Draft assets can be edited."
         )
 
-    if asset.approval_status == AssetCore.ApprovalStatus.APPROVED:
+    if asset.approval_status == ApprovalStatus.APPROVED:
         raise ValidationError(
             "Approved assets cannot be edited."
         )
@@ -31,14 +37,14 @@ def validate_draft_deletable(asset):
             "Asset is already deleted."
         )
 
-    if asset.lifecycle_status != AssetCore.LifecycleStatus.DRAFT:
+    if asset.lifecycle_status != LifecycleStatus.DRAFT:
         raise ValidationError(
             "Only Draft assets can be deleted."
         )
 
     if asset.approval_status in (
-        AssetCore.ApprovalStatus.PRINTED,
-        AssetCore.ApprovalStatus.APPROVED,
+        ApprovalStatus.PRINTED,
+        ApprovalStatus.APPROVED,
     ):
         raise ValidationError(
             "Approval-locked assets cannot be deleted."
@@ -119,7 +125,7 @@ def _validate_source_evidence(asset):
         False,
     )
 
-    if asset.entry_source == AssetCore.SourceType.WIP_TRANSFER:
+    if asset.entry_source == SourceType.WIP_TRANSFER:
         if not hasattr(asset, "wip_reference"):
             raise ValidationError(
                 "WIP reference is required for WIP-transferred asset."
@@ -182,12 +188,12 @@ def validate_capitalization_eligibility(asset):
             "Deleted assets cannot be capitalized."
         )
 
-    if asset.lifecycle_status != AssetCore.LifecycleStatus.DRAFT:
+    if asset.lifecycle_status != LifecycleStatus.DRAFT:
         raise ValidationError(
             "Only Draft assets can be capitalized."
         )
 
-    if asset.validation_status == AssetCore.ValidationStatus.ERROR:
+    if asset.validation_status == ValidationStatus.ERROR:
         raise ValidationError(
             "Asset has blocking validation errors."
         )
@@ -281,7 +287,7 @@ def validate_capitalization_eligibility(asset):
     )
 
     if require_approval_workflow:
-        if asset.approval_status != AssetCore.ApprovalStatus.APPROVED:
+        if asset.approval_status != ApprovalStatus.APPROVED:
             raise ValidationError(
                 "Asset approval is required before capitalization."
             )

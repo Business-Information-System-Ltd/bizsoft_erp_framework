@@ -305,6 +305,8 @@ class AssetCoreSerializer(
             "draft_asset_number",
             "asset_code",
             "draft_date",
+            "component_asset",
+            "parent_asset_id",
             "entry_source",
             "lifecycle_status",
             "validation_status",
@@ -353,6 +355,21 @@ class AssetCoreSerializer(
 class AssetCreateSerializer(serializers.Serializer):
 
     draft_date = serializers.DateField()
+    asset_code = serializers.CharField(
+        required=False,
+        allow_null=True,
+        allow_blank=True,
+    )
+    component_asset = serializers.BooleanField(
+        required=False,
+        default=False,
+    )
+    parent_asset_id = serializers.PrimaryKeyRelatedField(
+        queryset=AssetCore.objects.filter(is_deleted=False),
+        source="parent_asset",
+        required=False,
+        allow_null=True,
+    )
 
     entry_source = serializers.ChoiceField(
         choices=SourceType.choices,
@@ -445,7 +462,22 @@ class AssetUpdateSerializer(serializers.Serializer):
     draft_date = serializers.DateField(
         required=False
     )
+    asset_code = serializers.CharField(
+        required=False,
+        allow_null=True,
+        allow_blank=True,
+    )
 
+    component_asset = serializers.BooleanField(
+        required=False,
+    )
+
+    parent_asset_id = serializers.PrimaryKeyRelatedField(
+        queryset=AssetCore.objects.filter(is_deleted=False),
+        source="parent_asset",
+        required=False,
+        allow_null=True,
+    )
     remarks = serializers.CharField(
         required=False,
         allow_blank=True,

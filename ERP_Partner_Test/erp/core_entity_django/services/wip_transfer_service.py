@@ -12,6 +12,12 @@ from core_entity_django.models import (
 from core_entity_django.services.asset_core_services import (
     create_asset,
 )
+from core_entity_django.constants.constants import (
+    SourceType,
+    LifecycleStatus,
+    ValidationStatus,
+    ApprovalStatus,
+)
 
 
 @transaction.atomic
@@ -72,7 +78,7 @@ def transfer_wip_to_assets(
         asset_data = {
             "draft_date": validated_data["transfer_date"],
             "entry_source": (
-                AssetCore.SourceType.WIP_TRANSFER
+                SourceType.WIP_TRANSFER
             ),
             "remarks": item.get(
                 "remarks",

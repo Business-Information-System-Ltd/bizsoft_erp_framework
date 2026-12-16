@@ -11,8 +11,6 @@ def get_asset(asset_id):
         .select_related(
             "prepared_by",
             "last_updated_by",
-            "deleted_by",
-            "last_printed_by",
             "basic_info",
             "classification",
             "location_info",
@@ -177,7 +175,7 @@ def get_capitalization_candidates(asset_ids):
         )
         .filter(
             id__in=asset_ids,
-            lifecycle_status=AssetCore.LifecycleStatus.DRAFT,
+            lifecycle_status=LifecycleStatus.DRAFT,
             is_deleted=False,
         )
     )

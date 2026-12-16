@@ -5,6 +5,12 @@ from core_entity_django.models import (
     AssetCore,
     AssetAuditLog,
 )
+from core_entity_django.constants.constants import (
+    SourceType,
+    LifecycleStatus,
+    ValidationStatus,
+    ApprovalStatus,
+)
 
 
 @transaction.atomic
@@ -23,7 +29,7 @@ def approval_action(
             "Deleted asset cannot be approved."
         )
 
-    if asset.lifecycle_status != AssetCore.LifecycleStatus.DRAFT:
+    if asset.lifecycle_status != LifecycleStatus.DRAFT:
         raise ValidationError(
             "Only Draft assets can be approved."
         )
@@ -31,8 +37,8 @@ def approval_action(
     if action == "APPROVE":
 
         if asset.approval_status not in (
-            AssetCore.ApprovalStatus.PRINTED,
-            AssetCore.ApprovalStatus.REJECTED,
+            ApprovalStatus.PRINTED,
+            ApprovalStatus.REJECTED,
         ):
             raise ValidationError(
                 "Approval document must be printed before approval."
@@ -41,7 +47,7 @@ def approval_action(
         old_status = asset.approval_status
 
         asset.approval_status = (
-            AssetCore.ApprovalStatus.APPROVED
+            ApprovalStatus.APPROVED
         )
 
         asset.last_updated_by = user
@@ -69,7 +75,7 @@ def approval_action(
         old_status = asset.approval_status
 
         asset.approval_status = (
-            AssetCore.ApprovalStatus.REJECTED
+            ApprovalStatus.REJECTED
         )
 
         asset.capitalization_eligible = False

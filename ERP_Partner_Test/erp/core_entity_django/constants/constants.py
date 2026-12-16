@@ -33,5 +33,5 @@ class DocumentType(models.TextChoices):
 DocumentType.CHOICES=choices(DocumentType)
 
 class StatusType(models.TextChoices):
-        UPLOADED = "UPLOADED", "Uploaded"; VALIDATED = "VALIDATED", "Validated"; COMPLETED = "COMPLETED", "Completed"; FAILED = "FAILED", "Failed"
+        PENDING = "PENDING", "Pending"; UPLOADED = "UPLOADED", "Uploaded"; VALIDATED = "VALIDATED", "Validated"; COMPLETED = "COMPLETED", "Completed"; FAILED = "FAILED", "Failed"; IMPORTED = "IMPORTED", "Imported"
 StatusType.CHOICES=choices(StatusType)

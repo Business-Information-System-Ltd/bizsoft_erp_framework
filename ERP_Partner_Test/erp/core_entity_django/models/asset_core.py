@@ -17,7 +17,16 @@ class AssetCore(models.Model):
     )
 
     draft_date = models.DateField()
-
+    component_asset = models.BooleanField(
+        default=False
+    )
+    parent_asset = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="child_assets",
+    )
     entry_source = models.CharField(
         max_length=30,
         choices=SourceType.choices,
